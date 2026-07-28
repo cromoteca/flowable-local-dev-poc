@@ -1,0 +1,407 @@
+{
+  "realm": "juice-bar",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "groups": [
+    {"name": "customer"},
+    {"name": "barista"},
+    {"name": "stockroom"},
+    {"name": "manager"},
+    {"name": "flowableAdministrator"},
+    {"name": "flowableUser"},
+    {"name": "system"}
+  ],
+  "users": [
+    {
+      "username": "admin",
+      "email": "admin@juicebar.local",
+      "firstName": "Admin",
+      "lastName": "User",
+      "enabled": true,
+      "credentials": [{"type": "password", "value": "test", "temporary": false}],
+      "groups": ["flowableAdministrator", "flowableUser"],
+      "realmRoles": ["access-rest-api", "access-admin", "flowable-design-admin"]
+    },
+    {
+      "username": "service-account-fruit-api",
+      "enabled": true,
+      "serviceAccountClientId": "fruit-api",
+      "groups": ["flowableAdministrator", "flowableUser"],
+      "realmRoles": ["access-rest-api"]
+    },
+    {
+      "username": "service-account-flowable-design",
+      "enabled": true,
+      "serviceAccountClientId": "flowable-design",
+      "groups": ["flowableAdministrator", "flowableUser"],
+      "realmRoles": ["access-rest-api", "access-admin"]
+    },
+    {
+      "username": "service-account-flowable-work-service",
+      "enabled": true,
+      "serviceAccountClientId": "flowable-work-service",
+      "groups": ["system"]
+    },
+    {
+      "username": "customer1",
+      "email": "customer1@juicebar.local",
+      "firstName": "Chris",
+      "lastName": "Customer",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "test",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "customer"
+      ]
+    },
+    {
+      "username": "customer2",
+      "email": "customer2@juicebar.local",
+      "firstName": "Casey",
+      "lastName": "Customer",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "test",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "customer"
+      ]
+    },
+    {
+      "username": "barista1",
+      "email": "barista1@juicebar.local",
+      "firstName": "Alex",
+      "lastName": "Barista",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "test",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "barista"
+      ],
+      "realmRoles": [
+        "access-rest-api"
+      ]
+    },
+    {
+      "username": "barista2",
+      "email": "barista2@juicebar.local",
+      "firstName": "Blake",
+      "lastName": "Barista",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "test",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "barista"
+      ],
+      "realmRoles": [
+        "access-rest-api"
+      ]
+    },
+    {
+      "username": "stockroom1",
+      "email": "stockroom1@juicebar.local",
+      "firstName": "Sam",
+      "lastName": "Stock",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "test",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "stockroom"
+      ],
+      "realmRoles": [
+        "access-rest-api"
+      ]
+    },
+    {
+      "username": "stockroom2",
+      "email": "stockroom2@juicebar.local",
+      "firstName": "Taylor",
+      "lastName": "Stock",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "test",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "stockroom"
+      ],
+      "realmRoles": [
+        "access-rest-api"
+      ]
+    },
+    {
+      "username": "manager1",
+      "email": "manager1@juicebar.local",
+      "firstName": "Morgan",
+      "lastName": "Manager",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "test",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "manager",
+        "flowableUser"
+      ]
+    },
+    {
+      "username": "manager2",
+      "email": "manager2@juicebar.local",
+      "firstName": "Jordan",
+      "lastName": "Manager",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "test",
+          "temporary": false
+        }
+      ],
+      "groups": [
+        "manager",
+        "flowableUser"
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "flowable-design",
+      "name": "Flowable Design",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "flowable-design-secret",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": [
+        "http://localhost:8888/*"
+      ],
+      "webOrigins": [
+        "*"
+      ],
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "consentRequired": false,
+          "config": {
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "groups",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "realm roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "multivalued": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "roles",
+            "jsonType.label": "String",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "flowable-work",
+      "name": "Flowable Work",
+      "enabled": true,
+      "publicClient": true,
+      "redirectUris": [
+        "http://localhost:8080/*"
+      ],
+      "webOrigins": [
+        "*"
+      ],
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "consentRequired": false,
+          "config": {
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "groups",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "realm roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "multivalued": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "roles",
+            "jsonType.label": "String",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "flowable-work-service",
+      "name": "Flowable Work (service calls to Fruit API)",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "flowable-work-service-secret",
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "consentRequired": false,
+          "config": {
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "groups",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "fruit-api",
+      "name": "Fruit API",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "fruit-api-secret",
+      "serviceAccountsEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "consentRequired": false,
+          "config": {
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "groups",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "realm roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "multivalued": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "roles",
+            "jsonType.label": "String",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "angular-app",
+      "name": "Angular App",
+      "enabled": true,
+      "publicClient": true,
+      "redirectUris": [
+        "http://localhost:4200/*"
+      ],
+      "webOrigins": [
+        "*"
+      ],
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "consentRequired": false,
+          "config": {
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "groups",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "realm roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "multivalued": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "claim.name": "roles",
+            "jsonType.label": "String",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "roles": {
+    "realm": [
+      {
+        "name": "access-rest-api",
+        "description": "Grants access to Flowable engine REST APIs (process-api, cmmn-api)"
+      },
+      {
+        "name": "flowable-design-admin",
+        "description": "Grants admin rights in Flowable Design (mapped via flowable.design.security.oauth2.admin-authorities)"
+      },
+      {
+        "name": "access-admin",
+        "description": "Grants Flowable admin rights (super admin in the default tenant): full access in Design, including importing/publishing apps"
+      }
+    ]
+  }
+}

@@ -1,0 +1,62 @@
+<div class="page">
+  <div class="page-header">
+    <h1>My Orders</h1>
+    @if (auth.isAuthenticated) {
+      <p class="subtitle">Orders for {{ auth.email }}</p>
+    }
+  </div>
+
+  @if (!auth.isAuthenticated) {
+    <div class="auth-prompt card">
+      <p>Sign in to view your orders.</p>
+      <button type="button" class="btn-primary" (click)="auth.login()">Sign in</button>
+    </div>
+  } @else if (error()) {
+    <div class="error-state">{{ error() }}</div>
+  } @else if (loading()) {
+    <div class="loading-state">Loading your orders…</div>
+  } @else if (searched()) {
+    @if (orders().length === 0) {
+      <div class="empty-state">You have no orders yet.</div>
+    } @else {
+      <div class="orders-list">
+        @for (order of orders(); track order.id) {
+          <div class="order-card card">
+            <div class="order-header">
+              <div class="order-id">Order #{{ order.id }}</div>
+              <span class="status-badge {{ statusClass(order.status) }}">
+                {{ statusLabel(order.status) }}
+              </span>
+            </div>
+
+            <div class="order-meta">
+              <span>{{ formatDate(order.createdAt) }}</span>
+              @if (order.assignedTo) {
+                <span>Barista: {{ order.assignedTo }}</span>
+              }
+            </div>
+
+            <ul class="order-items">
+              @for (item of order.items; track item.id) {
+                <li>
+                  <span class="item-name">{{ item.recipe.name }}</span>
+                  <span class="item-qty">×{{ item.quantity }}</span>
+                </li>
+              }
+            </ul>
+
+            @if (order.status === 'Ready') {
+              <div class="collect-row">
+                <button type="button" class="btn-primary collect-btn"
+                        [disabled]="collectingId() === order.id"
+                        (click)="collectOrder(order.id)">
+                  {{ collectingId() === order.id ? 'Confirming…' : 'I collected my order ✓' }}
+                </button>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    }
+  }
+</div>

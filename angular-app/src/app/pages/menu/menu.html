@@ -1,0 +1,57 @@
+<div class="page">
+  <div class="page-header">
+    <h1>Our Smoothies</h1>
+    <p class="subtitle">Fresh blends made to order</p>
+  </div>
+
+  @if (!auth.isAuthenticated) {
+    <div class="auth-prompt card">
+      <p>Sign in to view the menu.</p>
+      <button type="button" class="btn-primary" (click)="auth.login()">Sign in</button>
+    </div>
+  } @else if (loading()) {
+    <div class="loading-state">Loading menu…</div>
+  } @else if (error()) {
+    <div class="error-state">{{ error() }}</div>
+  } @else {
+    <div class="recipes-grid">
+      @for (recipe of recipes(); track recipe.id) {
+        <div class="recipe-card card">
+          <h3>{{ recipe.name }}</h3>
+          <p class="description">{{ recipe.description }}</p>
+
+          <ul class="ingredients">
+            @for (ing of recipe.ingredients; track ing.id) {
+              <li>
+                <span class="emoji">{{ ing.fruit.emoji }}</span>
+                <span class="fruit-name">{{ ing.fruit.name }}</span>
+                <span class="qty">×{{ ing.quantity }}</span>
+              </li>
+            }
+          </ul>
+
+          <div class="cart-controls">
+            @if (quantityInCart(recipe.id) === 0) {
+              <button class="btn-primary add-btn" (click)="add(recipe)">
+                Add to cart
+              </button>
+            } @else {
+              <div class="qty-row">
+                <button class="qty-btn btn-secondary" (click)="decrease(recipe.id)">−</button>
+                <span class="qty-value">{{ quantityInCart(recipe.id) }}</span>
+                <button class="qty-btn btn-secondary" (click)="add(recipe)">+</button>
+              </div>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  }
+
+  @if (cartCount() > 0) {
+    <div class="checkout-banner">
+      <span>{{ cartCount() }} item{{ cartCount() === 1 ? '' : 's' }} in your cart</span>
+      <a routerLink="/checkout" class="btn-accent">Go to checkout →</a>
+    </div>
+  }
+</div>

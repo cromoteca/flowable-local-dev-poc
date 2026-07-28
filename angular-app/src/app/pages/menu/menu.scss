@@ -1,0 +1,95 @@
+.page-header {
+  margin-bottom: 1.75rem;
+
+  .subtitle {
+    color: var(--color-text-muted);
+    margin-top: 0.25rem;
+  }
+}
+
+.recipes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 1.25rem;
+}
+
+.recipe-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+
+  h3 {
+    font-size: 1.05rem;
+  }
+
+  .description {
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+    flex: 1;
+  }
+
+  .ingredients {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+
+    li {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.875rem;
+
+      .emoji { font-size: 1rem; }
+      .fruit-name { flex: 1; }
+      .qty { color: var(--color-text-muted); font-size: 0.8rem; }
+    }
+  }
+
+  .cart-controls {
+    margin-top: auto;
+    padding-top: 0.5rem;
+
+    .add-btn { width: 100%; }
+
+    .qty-row {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+
+      .qty-btn {
+        width: 36px;
+        height: 36px;
+        padding: 0;
+        font-size: 1.1rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .qty-value {
+        flex: 1;
+        text-align: center;
+        font-weight: 700;
+        font-size: 1rem;
+      }
+    }
+  }
+}
+
+.checkout-banner {
+  position: fixed;
+  bottom: 1.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--color-surface);
+  border-radius: var(--radius);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.14);
+  padding: 0.9rem 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  font-weight: 500;
+  white-space: nowrap;
+  z-index: 50;
+}

@@ -1,0 +1,85 @@
+.navbar {
+  background: var(--color-primary);
+  color: white;
+  padding: 0 1.5rem;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+
+  .brand {
+    font-size: 1.2rem;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+    color: white;
+  }
+
+  .nav-links {
+    display: flex;
+    gap: 1.5rem;
+    align-items: center;
+
+    a {
+      font-size: 0.95rem;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.82);
+      transition: color 0.15s;
+
+      &:hover,
+      &.active {
+        color: white;
+      }
+
+      &.active {
+        border-bottom: 2px solid white;
+        padding-bottom: 2px;
+      }
+    }
+
+    .user-info {
+      font-size: 0.88rem;
+      color: rgba(255, 255, 255, 0.7);
+    }
+
+    .btn-nav {
+      background: transparent;
+      border: 1.5px solid rgba(255, 255, 255, 0.5);
+      color: white;
+      padding: 0.3rem 0.9rem;
+      border-radius: var(--radius);
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+
+      &:hover { background: rgba(255, 255, 255, 0.1); }
+      &.btn-nav-accent { background: var(--color-accent); border-color: var(--color-accent); }
+      &.btn-nav-accent:hover { background: var(--color-accent-dark); }
+    }
+
+    .cart-link {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+
+      .badge {
+        background: var(--color-accent);
+        color: white;
+        font-size: 0.75rem;
+        font-weight: 700;
+        padding: 0.1rem 0.5rem;
+        border-radius: 100px;
+        min-width: 20px;
+        text-align: center;
+      }
+    }
+  }
+}
+
+main {
+  min-height: calc(100vh - 56px);
+}

@@ -1,0 +1,51 @@
+[
+  {
+    "key": "admin",
+    "name": "Flowable Administration User",
+    "allowedFeatures": [
+      "actuators",
+      "cases",
+      "changeContactPassword",
+      "changeOwnPassword",
+      "contacts",
+      "createUser",
+      "createWork",
+      "editContactAvatar",
+      "editOwnAvatar",
+      "processes",
+      "reports",
+      "reportsMetrics",
+      "tasks",
+      "websockets",
+      "work"
+    ],
+    "memberGroups": [
+      "flowableUser",
+      "flowableAdministrator"
+    ]
+  },
+  {
+    "key": "user",
+    "name": "Flowable User",
+    "allowedFeatures": [
+      "cases",
+      "changeContactPassword",
+      "changeOwnPassword",
+      "contacts",
+      "createUser",
+      "createWork",
+      "editContactAvatar",
+      "editOwnAvatar",
+      "processes",
+      "reports",
+      "reportsMetrics",
+      "tasks",
+      "themeManagement",
+      "websockets",
+      "work"
+    ],
+    "memberGroups": [
+      "flowableUser"
+    ]
+  }
+]

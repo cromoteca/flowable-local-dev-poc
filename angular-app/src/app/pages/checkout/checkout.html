@@ -1,0 +1,78 @@
+<div class="page">
+
+  @if (placedOrder(); as order) {
+    <!-- Success state -->
+    <div class="success-card card">
+      <div class="success-icon">🎉</div>
+      <h2>Order placed!</h2>
+      <p>Thanks, <strong>{{ order.customerName }}</strong>! Your order #{{ order.id }} has been received.</p>
+      <p class="hint">You can track your order status in <strong>My Orders</strong>.</p>
+      <div class="success-actions">
+        <a routerLink="/my-orders" class="btn-primary" style="display:inline-block;padding:0.6rem 1.25rem;color:white;background:var(--color-primary);border-radius:var(--radius);font-weight:600;">
+          Track my order
+        </a>
+        <a routerLink="/menu" class="btn-secondary" style="display:inline-block;padding:0.6rem 1.25rem;border:1.5px solid var(--color-border);border-radius:var(--radius);font-weight:600;">
+          Back to menu
+        </a>
+      </div>
+    </div>
+
+  } @else if (cartItems().length === 0) {
+    <!-- Empty cart -->
+    <div class="empty-state">
+      <p>Your cart is empty.</p>
+      <a routerLink="/menu" class="btn-primary" style="display:inline-block;margin-top:1rem;padding:0.6rem 1.25rem;color:white;background:var(--color-primary);border-radius:var(--radius);font-weight:600;">
+        Browse the menu
+      </a>
+    </div>
+
+  } @else {
+    <h1>Checkout</h1>
+
+    <div class="checkout-layout">
+      <!-- Order summary -->
+      <div class="summary card">
+        <h2>Your order</h2>
+        <ul class="order-lines">
+          @for (item of cartItems(); track item.recipe.id) {
+            <li>
+              <span class="recipe-name">{{ item.recipe.name }}</span>
+              <span class="qty">×{{ item.quantity }}</span>
+            </li>
+          }
+        </ul>
+        <div class="total-row">
+          <span>Total items</span>
+          <strong>{{ totalItems }}</strong>
+        </div>
+      </div>
+
+      <!-- Customer form -->
+      <form class="customer-form card" (ngSubmit)="submit()">
+        <h2>Your details</h2>
+
+        <div class="form-field">
+          <label for="name">Name</label>
+          <input id="name" type="text" [(ngModel)]="name" name="name"
+                 placeholder="Your name" autocomplete="name" />
+        </div>
+
+        <div class="form-field">
+          <label for="email">Email</label>
+          <input id="email" type="email" [(ngModel)]="email" name="email"
+                 placeholder="you@example.com" autocomplete="email" />
+          <span class="field-hint">Used to track your order</span>
+        </div>
+
+        @if (error()) {
+          <p class="field-error">{{ error() }}</p>
+        }
+
+        <button type="submit" class="btn-primary submit-btn" [disabled]="!canSubmit">
+          {{ submitting() ? 'Placing order…' : 'Place order' }}
+        </button>
+      </form>
+    </div>
+  }
+
+</div>

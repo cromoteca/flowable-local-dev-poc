@@ -1,0 +1,86 @@
+.checkout-layout {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 1.5rem;
+  margin-top: 1.5rem;
+
+  @media (max-width: 680px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.summary {
+  h2 { margin-bottom: 1rem; }
+
+  .order-lines {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    margin-bottom: 1rem;
+
+    li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.95rem;
+      padding-bottom: 0.6rem;
+      border-bottom: 1px solid var(--color-border);
+
+      &:last-child { border-bottom: none; }
+
+      .recipe-name { font-weight: 500; }
+      .qty { color: var(--color-text-muted); }
+    }
+  }
+
+  .total-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.95rem;
+    color: var(--color-text-muted);
+
+    strong { color: var(--color-text); }
+  }
+}
+
+.customer-form {
+  display: flex;
+  flex-direction: column;
+
+  h2 { margin-bottom: 1rem; }
+
+  .field-hint {
+    font-size: 0.8rem;
+    color: var(--color-text-muted);
+    margin-top: 0.2rem;
+  }
+
+  .submit-btn {
+    width: 100%;
+    margin-top: 0.5rem;
+    padding: 0.75rem;
+    font-size: 1rem;
+  }
+}
+
+.success-card {
+  max-width: 480px;
+  margin: 4rem auto;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+
+  .success-icon { font-size: 3rem; }
+
+  .hint { color: var(--color-text-muted); font-size: 0.9rem; }
+
+  .success-actions {
+    display: flex;
+    gap: 1rem;
+    justify-content: center;
+    margin-top: 0.5rem;
+    flex-wrap: wrap;
+  }
+}

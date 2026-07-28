@@ -1,0 +1,32 @@
+<nav class="navbar">
+  <a class="brand" routerLink="/menu">🧃 Juice Bar</a>
+  <div class="nav-links">
+    @if (auth.isAuthenticated) {
+      @if (auth.isCustomer || (!auth.isStaff)) {
+        <a routerLink="/menu" routerLinkActive="active">Menu</a>
+        <a routerLink="/my-orders" routerLinkActive="active">My Orders</a>
+        <a routerLink="/checkout" routerLinkActive="active" class="cart-link">
+          Cart
+          @if (cartCount() > 0) {
+            <span class="badge">{{ cartCount() }}</span>
+          }
+        </a>
+      }
+      @if (auth.isBarista) {
+        <a routerLink="/barista" routerLinkActive="active">My Tasks</a>
+      }
+      @if (auth.isStockroom) {
+        <a routerLink="/stockroom" routerLinkActive="active">Refill Tasks</a>
+      }
+      <span class="user-info">{{ auth.username }}</span>
+      <button type="button" class="btn-nav" (click)="auth.logout()">Sign out</button>
+    } @else {
+      <a routerLink="/menu" routerLinkActive="active">Menu</a>
+      <button type="button" class="btn-nav btn-nav-accent" (click)="auth.login()">Sign in</button>
+    }
+  </div>
+</nav>
+
+<main>
+  <router-outlet />
+</main>

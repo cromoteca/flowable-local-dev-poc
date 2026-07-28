@@ -1,0 +1,14 @@
+spring.datasource:
+  driver-class-name: org.h2.Driver
+  url: jdbc:h2:mem:trainingdb
+  username: ""
+  password: ""
+
+# Add a custom prefix for the indices in the tests.
+# This would make sure that we can run tests and run the application at the same time
+flowable.indexing.index-name-prefix: test-custom-app-
+
+# To make our life easier in tests we are are disabling the async executor
+flowable.async-executor-activate: false
+flowable.async-history-executor-activate: false
+flowable.content.async-executor-activate: false

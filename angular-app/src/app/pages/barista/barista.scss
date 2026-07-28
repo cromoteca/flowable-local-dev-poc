@@ -1,0 +1,112 @@
+.page-header {
+  margin-bottom: 2rem;
+
+  h1 { margin-bottom: 0.25rem; }
+  .subtitle { color: var(--color-text-muted); }
+}
+
+section {
+  margin-bottom: 2.5rem;
+}
+
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+  font-size: 1.2rem;
+}
+
+.count-badge {
+  background: var(--color-accent);
+  color: white;
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 0.1rem 0.55rem;
+  border-radius: 100px;
+}
+
+.task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.task-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+
+  &.unavailable {
+    border-left: 3px solid #f59e0b;
+  }
+}
+
+.task-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.task-label {
+  font-weight: 600;
+  font-size: 1rem;
+  flex: 1;
+}
+
+.item-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding-left: 0;
+
+  li { font-size: 0.9rem; color: var(--color-text-muted); }
+  .ingredients { font-size: 0.8rem; }
+}
+
+.task-actions {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-top: 0.25rem;
+}
+
+.refill-form {
+  background: var(--color-bg);
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius);
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+
+  label { font-size: 0.875rem; font-weight: 600; color: var(--color-text-muted); }
+
+  select { width: auto; min-width: 200px; }
+}
+
+.refill-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.empty-section {
+  color: var(--color-text-muted);
+  font-size: 0.95rem;
+  padding: 0.5rem 0;
+}
+
+.auth-prompt {
+  text-align: center;
+  padding: 2rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+}
+
+.refresh-row {
+  margin-top: 1rem;
+}

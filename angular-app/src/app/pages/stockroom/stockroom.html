@@ -1,0 +1,50 @@
+<div class="page">
+  <div class="page-header">
+    <h1>Refill Tasks</h1>
+    <p class="subtitle">Ingredient requests from the bar</p>
+  </div>
+
+  @if (!auth.isAuthenticated) {
+    <div class="auth-prompt card">
+      <p>Sign in to see your tasks.</p>
+      <button type="button" class="btn-primary" (click)="auth.login()">Sign in</button>
+    </div>
+  } @else if (error()) {
+    <div class="error-state">{{ error() }}
+      <button type="button" class="btn-secondary" (click)="loadTasks()">Retry</button>
+    </div>
+  } @else if (loading()) {
+    <div class="loading-state">Loading tasks…</div>
+  } @else if (tasks().length === 0) {
+    <div class="empty-state">No ingredient requests at the moment.</div>
+  } @else {
+    <div class="task-list">
+      @for (task of tasks(); track task.id) {
+        <div class="task-card card">
+          <div class="task-header">
+            <div class="task-info">
+              <span class="fruit-name">🏷 {{ fruitName(task) }}</span>
+              <span class="order-ref">{{ orderLabel(task) }}</span>
+              <span class="requested-by">Requested by: {{ requestedBy(task) }}</span>
+            </div>
+            <span class="status-badge pending">Needed</span>
+          </div>
+
+          <div class="task-actions">
+            <button type="button" class="btn-primary"
+                    [disabled]="isBusy(task.id)"
+                    (click)="fulfill(task)">
+              {{ isBusy(task.id) ? 'Delivering…' : 'Ingredient Delivered ✓' }}
+            </button>
+          </div>
+        </div>
+      }
+    </div>
+  }
+
+  @if (!loading()) {
+    <div class="refresh-row">
+      <button type="button" class="btn-secondary" (click)="loadTasks()">Refresh</button>
+    </div>
+  }
+</div>

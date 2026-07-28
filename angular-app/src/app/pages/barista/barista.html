@@ -1,0 +1,167 @@
+<div class="page">
+  <div class="page-header">
+    <h1>Barista Tasks</h1>
+    <p class="subtitle">Welcome, {{ auth.username }}</p>
+  </div>
+
+  @if (!auth.isAuthenticated) {
+    <div class="auth-prompt card">
+      <p>Sign in to see your tasks.</p>
+      <button type="button" class="btn-primary" (click)="auth.login()">Sign in</button>
+    </div>
+  } @else if (error()) {
+    <div class="error-state">{{ error() }}
+      <button type="button" class="btn-secondary" (click)="loadTasks()">Retry</button>
+    </div>
+  } @else if (loading()) {
+    <div class="loading-state">Loading tasks…</div>
+  } @else {
+
+    <!-- Pending orders to accept -->
+    <section>
+      <h2 class="section-title">Pending Orders
+        @if (pendingTasks().length > 0) {
+          <span class="count-badge">{{ pendingTasks().length }}</span>
+        }
+      </h2>
+
+      @if (pendingTasks().length === 0) {
+        <p class="empty-section">No orders waiting for acceptance.</p>
+      } @else {
+        <div class="task-list">
+          @for (task of pendingTasks(); track task.id) {
+            <div class="task-card card">
+              <div class="task-header">
+                <span class="task-label">{{ orderLabel(task) }}</span>
+                <span class="status-badge pending">Pending</span>
+              </div>
+
+              @if (task.order) {
+                <ul class="item-list">
+                  @for (item of task.order.items; track item.id) {
+                    <li>{{ item.recipe.name }} ×{{ item.quantity }}</li>
+                  }
+                </ul>
+              }
+
+              <div class="task-actions">
+                <button type="button" class="btn-primary"
+                        [disabled]="isBusy(task.id)"
+                        (click)="accept(task)">
+                  {{ isBusy(task.id) ? 'Accepting…' : 'Accept Order' }}
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </section>
+
+    <!-- Orders waiting for stock -->
+    @if (myTasks().some(isUnavailableTask.bind(this))) {
+      <section>
+        <h2 class="section-title">Waiting for Stock
+          <span class="count-badge">{{ myTasks().filter(isUnavailableTask.bind(this)).length }}</span>
+        </h2>
+        <div class="task-list">
+          @for (task of myTasks(); track task.id) {
+            @if (isUnavailableTask(task)) {
+              <div class="task-card card unavailable">
+                <div class="task-header">
+                  <span class="task-label">{{ orderLabel(task) }}</span>
+                  <span class="status-badge pending">Missing ingredients</span>
+                </div>
+
+                @if (getMissingFruits(task)) {
+                  <p class="missing-notice">⚠ {{ getMissingFruits(task) }}</p>
+                }
+
+                @if (task.order) {
+                  <ul class="item-list">
+                    @for (item of task.order.items; track item.id) {
+                      <li>{{ item.recipe.name }} ×{{ item.quantity }}</li>
+                    }
+                  </ul>
+                }
+
+                <div class="task-actions">
+                  <button type="button" class="btn-secondary"
+                          [disabled]="isBusy(task.id) || hasAlreadyRequestedRefills(task)"
+                          (click)="requestAllMissingRefills(task)">
+                    @if (isBusy(task.id)) { Requesting… }
+                    @else if (hasAlreadyRequestedRefills(task)) { Refills Requested ✓ }
+                    @else { Request Refills }
+                  </button>
+                  <button type="button" class="btn-primary"
+                          [disabled]="isBusy(task.id)"
+                          (click)="retryAfterRefill(task)">
+                    {{ isBusy(task.id) ? 'Retrying…' : 'Retry ↺' }}
+                  </button>
+                </div>
+              </div>
+            }
+          }
+        </div>
+      </section>
+    }
+
+    <!-- Orders ready to prepare -->
+    @if (myTasks().some(t => !isUnavailableTask(t))) {
+      <section>
+        <h2 class="section-title">My In-Preparation Orders
+          <span class="count-badge">{{ myTasks().filter(t => !isUnavailableTask(t)).length }}</span>
+        </h2>
+        <div class="task-list">
+          @for (task of myTasks(); track task.id) {
+            @if (!isUnavailableTask(task)) {
+              <div class="task-card card">
+                <div class="task-header">
+                  <span class="task-label">{{ orderLabel(task) }}</span>
+                  <span class="status-badge in-preparation">Ingredients reserved ✓</span>
+                </div>
+
+                @if (task.order) {
+                  <ul class="item-list">
+                    @for (item of task.order.items; track item.id) {
+                      <li>
+                        {{ item.recipe.name }} ×{{ item.quantity }}
+                        @if (item.recipe.ingredients.length > 0) {
+                          <span class="ingredients">
+                            ({{ item.recipe.ingredients.map(i => i.fruit.emoji + ' ' + i.fruit.name + ' ×' + i.quantity).join(', ') }})
+                          </span>
+                        }
+                      </li>
+                    }
+                  </ul>
+                }
+
+                <p class="task-instruction">All ingredients are reserved. Prepare the order and click <strong>Mark as Ready</strong> when done.</p>
+
+                <div class="task-actions">
+                  <button type="button" class="btn-accent"
+                          [disabled]="isBusy(task.id)"
+                          (click)="markReady(task)">
+                    {{ isBusy(task.id) ? 'Marking ready…' : 'Mark as Ready ✓' }}
+                  </button>
+                </div>
+              </div>
+            }
+          }
+        </div>
+      </section>
+    }
+
+    @if (myTasks().length === 0) {
+      <section>
+        <h2 class="section-title">My Orders</h2>
+        <p class="empty-section">No orders in preparation.</p>
+      </section>
+    }
+
+    <div class="refresh-row">
+      <button type="button" class="btn-secondary" (click)="loadTasks()" [disabled]="loading()">
+        Refresh
+      </button>
+    </div>
+  }
+</div>

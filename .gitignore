@@ -1,0 +1,47 @@
+HELP.md
+
+### Maven (flowable-design, flowable-work, flowable-control) ###
+target/
+!.mvn/wrapper/maven-wrapper.jar
+
+### .NET ###
+/*/bin/
+/*/obj/
+/*/publish/
+*.slnx
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### IntelliJ IDEA ###
+.idea/
+*.iws
+*.iml
+*.ipr
+
+### VS Code ###
+.vscode/
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/nbdist/
+/.nb-gradle/
+
+# GIT Repo
+model-repository/
+!model-repository/Jenkinsfile
+!model-repository/deploy-and-test.sh
+
+.DS_Store
+
+### Angular ###
+angular-app/node_modules/
+angular-app/dist/
+angular-app/.angular/

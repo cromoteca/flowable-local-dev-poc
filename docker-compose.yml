@@ -1,0 +1,183 @@
+---
+services:
+  postgres:
+    image: postgres:14.2
+    ports:
+      - 5432:5432
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    networks:
+      - internal
+    environment:
+      - POSTGRES_DB=flowable
+      - POSTGRES_USER=flowable
+      - POSTGRES_PASSWORD=flowable
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.17.3
+    environment:
+      - discovery.type=single-node
+      - node.name=flowable-node-01
+      - cluster.name=flowable-cluster
+      - xpack.security.enabled=false
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    networks:
+      - internal
+    ports:
+      - 9300:9300
+      - 9200:9200
+    volumes:
+      - elastic:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:9200/_cluster/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  flowable-design:
+    image: eclipse-temurin:21-jdk-alpine
+    container_name: flowable-design
+    volumes:
+      - ./flowable-design/target/flowable-design-2025.2-SNAPSHOT.jar:/app/flowable-design.jar:ro
+      - ~/.flowable/flowable.license:/root/.flowable/flowable.license:ro
+      - ./config/design-auth.properties:/app/config/application-auth.properties:ro
+      - ./model-repository:/model-repository
+    depends_on:
+      postgres:
+        condition: service_started
+      elasticsearch:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/flowable
+      - SPRING_DATASOURCE_USERNAME=flowable
+      - SPRING_DATASOURCE_PASSWORD=flowable
+      - FLOWABLE_DESIGN_REMOTE_IDM_URL=http://flowable-work:8080
+      - FLOWABLE_DESIGN_DEPLOYMENT_API_URL=http://flowable-work:8080/app-api
+    networks:
+      - internal
+    ports:
+      - 8888:8888
+    command: ["java","-jar","/app/flowable-design.jar","--spring.profiles.active=auth","--spring.config.additional-location=file:/app/config/"]
+
+  flowable-work:
+    image: eclipse-temurin:21-jdk-alpine
+    container_name: flowable-work
+    user: root
+    volumes:
+      - ./flowable-work/target/flowable-work-2025.2-SNAPSHOT.jar:/app/flowable-work.jar:ro
+      - ~/.flowable/flowable.license:/root/.flowable/flowable.license:ro
+      - ./config/work-auth.properties:/app/config/application-auth.properties:ro
+      - content-storage:/content-storage
+    depends_on:
+      postgres:
+        condition: service_started
+      elasticsearch:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    environment:
+      - SPRING_DATASOURCE_URL=jdbc:postgresql://postgres:5432/flowable
+      - SPRING_DATASOURCE_USERNAME=flowable
+      - SPRING_DATASOURCE_PASSWORD=flowable
+      - SPRING_ELASTICSEARCH_URIS=http://elasticsearch:9200
+      - FLOWABLE_CONTENT_STORAGE_ROOT_FOLDER=/content-storage
+    networks:
+      - internal
+    ports:
+      - 8080:8080
+    command: ["java","-jar","/app/flowable-work.jar","--spring.profiles.active=dev,auth","--spring.config.additional-location=file:/app/config/"]
+    deploy:
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 3
+        window: 120s
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    command: start-dev --import-realm
+    container_name: keycloak
+    ports:
+      - 8180:8080
+    volumes:
+      - ./keycloak/realm.json:/opt/keycloak/data/import/realm.json:ro
+    networks:
+      - internal
+    environment:
+      - KEYCLOAK_ADMIN=admin
+      - KEYCLOAK_ADMIN_PASSWORD=test
+      # Keycloak has two addresses: the browser reaches it at localhost:8180, while
+      # containers (fruit-api, flowable-work) reach it at keycloak:8080. KC_HOSTNAME pins
+      # the issuer (iss) to the browser-facing URL so every token looks the same to all
+      # validators regardless of which path minted it. BACKCHANNEL_DYNAMIC=true keeps that
+      # fixed issuer but lets backchannel clients fetch the discovery doc / JWKS from the
+      # address they actually used (keycloak:8080) instead of localhost:8180 — which is
+      # unreachable from inside a container. With it off, container-side token validation
+      # fails with 401 because the JWKS URL points at localhost. (KC_HOSTNAME_URL is a v1
+      # option ignored by KC 26.)
+      - KC_HOSTNAME=http://localhost:8180
+      - KC_HOSTNAME_BACKCHANNEL_DYNAMIC=true
+      - KC_HEALTH_ENABLED=true
+    healthcheck:
+      test: ["CMD-SHELL", "{ printf 'HEAD /health/ready HTTP/1.0\\r\\n\\r\\n' >&0; grep 'HTTP/1.0 200'; } 0<>/dev/tcp/localhost/9000"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  postgres_api:
+    image: postgres:14.2
+    ports:
+      - 5436:5432
+    volumes:
+      - postgres_api:/var/lib/postgresql/data
+    networks:
+      - internal
+    environment:
+      - POSTGRES_DB=juicebar
+      - POSTGRES_USER=juicebar
+      - POSTGRES_PASSWORD=juicebar
+
+  angular-app:
+    build: ./angular-app
+    container_name: angular-app
+    profiles: [docker]
+    depends_on:
+      fruit-api:
+        condition: service_started
+    networks:
+      - internal
+    ports:
+      - 4200:80
+
+  fruit-api:
+    build: ./fruit-api
+    container_name: fruit-api
+    depends_on:
+      postgres_api:
+        condition: service_started
+      flowable-work:
+        condition: service_started
+      keycloak:
+        condition: service_healthy
+    networks:
+      - internal
+    ports:
+      - 8090:8090
+    environment:
+      - ASPNETCORE_HTTP_PORTS=8090
+      - ConnectionStrings__DefaultConnection=Host=postgres_api;Port=5432;Database=juicebar;Username=juicebar;Password=juicebar
+
+networks:
+  internal:
+
+volumes:
+  postgres:
+  postgres_api:
+  elastic:
+  content-storage:
