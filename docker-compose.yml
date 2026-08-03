@@ -1,4 +1,6 @@
 ---
+name: fruits
+
 services:
   postgres:
     image: postgres:14.2
@@ -39,7 +41,6 @@ services:
 
   flowable-design:
     image: eclipse-temurin:21-jdk-alpine
-    container_name: flowable-design
     volumes:
       - ./flowable-design/target/flowable-design-2025.2-SNAPSHOT.jar:/app/flowable-design.jar:ro
       - ~/.flowable/flowable.license:/root/.flowable/flowable.license:ro
@@ -66,7 +67,6 @@ services:
 
   flowable-work:
     image: eclipse-temurin:21-jdk-alpine
-    container_name: flowable-work
     user: root
     volumes:
       - ./flowable-work/target/flowable-work-2025.2-SNAPSHOT.jar:/app/flowable-work.jar:ro
@@ -101,7 +101,6 @@ services:
   keycloak:
     image: quay.io/keycloak/keycloak:26.0
     command: start-dev --import-realm
-    container_name: keycloak
     ports:
       - 8180:8080
     volumes:
@@ -145,7 +144,6 @@ services:
 
   angular-app:
     build: ./angular-app
-    container_name: angular-app
     profiles: [docker]
     depends_on:
       fruit-api:
@@ -157,7 +155,6 @@ services:
 
   fruit-api:
     build: ./fruit-api
-    container_name: fruit-api
     depends_on:
       postgres_api:
         condition: service_started
