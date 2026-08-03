@@ -14,8 +14,9 @@ public class FlowableTestClient
     private readonly string _username;
 
     // API prefixes per Flowable Work enterprise URL structure
-    private const string Cmmn    = "/cmmn-api";
-    private const string Process = "/process-api";
+    private const string Cmmn     = "/cmmn-api";
+    private const string Process  = "/process-api";
+    private const string Platform = "/platform-api";
 
     public FlowableTestClient(string bearerToken, string username)
     {
@@ -193,6 +194,32 @@ public class FlowableTestClient
             return;
 
         await DeployFileAsync($"{Process}/repository/deployments", bpmnFilePath);
+    }
+
+    /// <summary>
+    /// Creates the OAuth2 client-credentials registration a service model's "OAuth2 client"
+    /// authorization refers to by key, if it doesn't already exist. This is stored as data
+    /// in Flowable Work's own database (ClientRegistrationInfoEntity) — unrelated to Spring's
+    /// spring.security.oauth2.client.registration.* properties — so a fresh environment has
+    /// none of these and every service model relying on oauth2Client auth needs one created here.
+    /// </summary>
+    public async Task EnsureClientRegistrationAsync(
+        string registrationKey, string clientId, string clientSecret, string tokenUri)
+    {
+        var check = await _http.GetAsync($"{Platform}/platform-management/client-registrations/key/{registrationKey}");
+        if (check.IsSuccessStatusCode)
+            return;
+
+        var body = new
+        {
+            registrationKey,
+            clientId,
+            clientSecret,
+            clientAuthenticationMethod = "client_secret_basic",
+            tokenUri
+        };
+        var response = await _http.PostAsJsonAsync($"{Platform}/platform-management/client-registrations", body);
+        response.EnsureSuccessStatusCode();
     }
 
     /// <summary>
