@@ -2,9 +2,12 @@
 
 ## Verdict
 
-**Not usable in this project's architecture, confirmed empirically.** Not a configuration gap —
-a structural mismatch between how Flowable's OBO resolver finds "the current user" and how this
-project's staff Angular app authenticates against Flowable. No feature in this POC depends on it.
+**Not usable out of the box in this project's architecture — but fixable with a small custom
+Spring bean, not yet implemented.** Flowable's shipped resolver only recognizes session-backed
+OAuth2-client logins; this project's staff Angular app authenticates with a Bearer JWT instead,
+which the shipped resolver doesn't handle. Flowable exposes a documented, `@Bean`-overridable
+extension point for exactly this case, so the fix is a ~10-line class, not a redesign or a
+feature request to Flowable.
 
 ## What OBO actually is in Flowable 2026.1.0
 
@@ -22,37 +25,70 @@ Either way, the idea is the same: instead of a service task calling a downstream
 service account, it calls on behalf of whichever human is currently driving the process — the
 downstream API then sees the real user's identity, not a service account's.
 
-This was confirmed genuine and correctly understood by decompiling the actual 2026.1.0 platform
-jars (`GetClientRegistrationInfoTokenCmd`, `RestServiceInvoker.resolveOAuth2ClientToken`,
-`CreateClientRegistrationInfoRequest`) — the wire protocol, config schema, and grant-type
-semantics described above are all read directly from bytecode, not documentation (which, at time
-of writing, only shows `oauth2Client` in the MCP service example section despite the 2026.1
-release notes describing it as a general service-registry capability).
+## Why it fails out of the box
 
-## Why it doesn't fit here
+"The current user's token" has to come from somewhere. Flowable resolves it through a one-method
+SPI, `CurrentUserAccessTokenResolver` (`flowable-platform-engine`):
 
-"The current user" has to come from *somewhere*. Flowable's only implementation of that lookup —
-`OAuth2CurrentUserAccessTokenResolver` (in `flowable-platform-autoconfigure`, wired by
-`FlowableOnBehalfOfAutoConfiguration`) — resolves it from Spring Security's
-`OAuth2AuthorizedClientService`, which only has an entry when the *current request* was
-authenticated via Flowable Work's own browser-based OAuth2 **client** login (`authorization_code`
-flow, session-backed). No second implementation exists anywhere in the platform jars for a
-Bearer-token/resource-server-authenticated request.
+```java
+@FunctionalInterface
+public interface CurrentUserAccessTokenResolver {
+    String resolveAccessToken();
+}
+```
+
+`FlowableOnBehalfOfAutoConfiguration` (`flowable-platform-autoconfigure`) auto-registers exactly
+one implementation, `OAuth2CurrentUserAccessTokenResolver`. Decompiling its `resolveAccessToken()`
+shows what it actually does:
+
+```java
+Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+if (!(auth instanceof OAuth2AuthenticationToken oauth2Auth)) {
+    log.debug("Current authentication is {} (not OAuth2AuthenticationToken), cannot resolve current user's access token");
+    return null;
+}
+OAuth2AuthorizedClient client = authorizedClientService.loadAuthorizedClient(
+    oauth2Auth.getAuthorizedClientRegistrationId(), oauth2Auth.getName());
+return client == null ? null : client.getAccessToken().getTokenValue();
+```
+
+It only recognizes `OAuth2AuthenticationToken` — the principal type Spring Security creates when
+a request is authenticated via Flowable Work's own browser-based OAuth2 **client** login
+(`oauth2Login()`, `authorization_code` flow, session-backed). It never inspects the raw
+`Authorization` header.
 
 This project's staff Angular app never uses that login flow. Staff sign in against Keycloak with
-the `angular-app` client and send the resulting Bearer token straight to Flowable's REST API —
-authenticated by Flowable Work's **resource server** filter chain (`JwtAuthenticationToken`), a
-completely different Spring Security object from the one the resolver looks for. That's a
-deliberate architectural choice (see [architecture.md](diagrams/architecture.md)), not an oversight
-— but it means Flowable has no session-backed "authorized client" to hand back a token for.
+the `angular-app` client and send the resulting Bearer token straight to Flowable's REST API,
+authenticated by Flowable Work's **resource server** filter chain — which produces a
+`JwtAuthenticationToken`, a different Spring Security type entirely. That's a deliberate
+architectural choice (see [architecture.md](diagrams/architecture.md)), not an oversight — but it
+means the shipped resolver's `instanceof` check fails on every request from this app, every time,
+and returns `null`.
+
+Downstream, `GetClientRegistrationInfoTokenCmd.resolveAssertion()` treats a `null` resolver
+result as fatal:
+
+```java
+CurrentUserAccessTokenResolver resolver = engineConfig.getCurrentUserAccessTokenResolver();
+if (resolver == null) throw new FlowableUnrecoverableJobException(...);
+String token = resolver.resolveAccessToken();
+if (token == null) throw new FlowableUnrecoverableJobException(...);
+```
+
+This method is shared by both `jwt_bearer_obo` and `token_exchange_obo` grant-type handling — the
+grant-type code itself is otherwise resolver-agnostic. There's no SSO check, no session check, no
+inspection of *how* the token was obtained anywhere past this point; whatever string the resolver
+returns is sent straight through as `assertion`/`subject_token`. (The Flowable docs' phrase "the
+current **SSO** user's access token" describes what the *default* resolver happens to produce,
+since SSO/`OAuth2AuthorizedClientService` is the only resolver shipped — it isn't a constraint the
+grant type enforces.)
 
 ## The empirical test
 
-Rather than stop at that reasoning, it was verified live: a throwaway BPMN process (start → user
-task, `candidateGroups="barista"` → service task using a `token_exchange_obo` client registration
-→ end) was deployed directly to the engine, alongside a disposable client registration. `barista1`
-claimed and completed the user task with a real Bearer token — exactly how the real staff app
-would trigger this. Result:
+A throwaway BPMN process (start → user task, `candidateGroups="barista"` → service task using a
+`token_exchange_obo` client registration → end) was deployed directly to the engine, alongside a
+disposable client registration. `barista1` claimed and completed the user task with a real Bearer
+token — exactly how the real staff app would trigger this. Result:
 
 ```
 HTTP 500
@@ -60,54 +96,50 @@ HTTP 500
 On-Behalf-Of token exchange with registration test-obo"}
 ```
 
-This confirms `resolveAssertion()` hits its null-check path (it throws a
-`FlowableUnrecoverableJobException` immediately if the resolver returns null — before ever
-contacting Keycloak) rather than any problem with the Keycloak-side token-exchange configuration,
-which was intentionally left minimal/dummy for this test since it was never going to be reached.
-Everything was torn down (test process, test service definition, test client registration) after
-the result was captured — nothing left behind in the running system or the model repository.
+This is `resolveAssertion()` hitting its null-check path — confirming the reasoning above against
+a live engine, not just decompiled code. The Keycloak-side token-exchange configuration was
+intentionally left minimal/dummy for this test since it was never going to be reached. Everything
+was torn down (test process, test service definition, test client registration) after the result
+was captured — nothing left behind in the running system or the model repository.
 
-## What would make it work
+## The fix: a custom resolver bean
 
-OBO would function correctly if the *triggering* request came through Flowable Work's own
-browser-based login (its built-in UI, or a custom UI that authenticates the same way Flowable
-Work itself does) rather than a Bearer token minted by a separate client. That's a different
-architecture from this project's "staff talks to Flowable via Bearer token from a purpose-built
-Angular app" — not a small tweak.
+`FlowableOnBehalfOfAutoConfiguration`'s bean is conditional:
 
-## Could Flowable extend OBO to cover this scenario?
+```java
+@Bean
+@ConditionalOnMissingBean(CurrentUserAccessTokenResolver.class)
+OAuth2CurrentUserAccessTokenResolver oauth2CurrentUserAccessTokenResolver(...)
+```
 
-Plausibly yes, and likely as a small, well-scoped addition rather than a redesign — worth raising
-with Flowable directly, framed precisely.
+Defining a `CurrentUserAccessTokenResolver` bean in `flowable-work`'s own Spring config suppresses
+the default and takes over resolution entirely — confirmed both by this annotation (found by
+decompiling `flowable-platform-autoconfigure-2026.1.0.jar`) and by the [Flowable
+docs](https://documentation.flowable.com/latest/user/control/platform/oauth-clients/index.html#grant-types-and-on-behalf-of-obo-token-exchange),
+which say outright: *"Developers can plug in a custom resolver"* (see also the [Service Registry
+developer guide](https://documentation.flowable.com/latest/develop/be/service-registry#grant-types-and-on-behalf-of-obo-token-exchange),
+*"To override it, define your own `CurrentUserAccessTokenResolver` bean."*). Since a Bearer JWT's
+raw token string is already sitting in the `Authentication` object, no `OAuth2AuthorizedClientService`
+lookup or session is needed:
 
-Flowable already ships the right abstraction point: `CurrentUserAccessTokenResolver` (in
-`flowable-platform-engine`) is a one-method interface — `resolveAccessToken(): String` — and
-`FlowableOnBehalfOfAutoConfiguration` wires exactly **one** implementation behind it,
-`OAuth2CurrentUserAccessTokenResolver`, which only knows how to pull a token out of
-`OAuth2AuthorizedClientService` (the session-backed, client-login case). The seam for a second
-strategy already exists; it's just never been filled in.
+```java
+@Bean
+CurrentUserAccessTokenResolver currentUserAccessTokenResolver() {
+    return () -> {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth instanceof JwtAuthenticationToken jwtAuth) {
+            return jwtAuth.getToken().getTokenValue();
+        }
+        return null; // falls through to the same unrecoverable-job path as today
+    };
+}
+```
 
-That second strategy is arguably *simpler* than the one already shipped. When a request is
-authenticated via Spring Security's resource-server filter (this project's case — Bearer JWT,
-`JwtAuthenticationToken`), the raw token string is already sitting in the `Authentication` object
-as its credentials — no session lookup, no `OAuth2AuthorizedClientService`, no extra round-trip:
-`((JwtAuthenticationToken) authentication).getToken().getTokenValue()`. Combining `oauth2Login()`
-(client) and `oauth2ResourceServer()` (bearer) in one Spring Security app, and branching on which
-`Authentication` subtype is present, is a well-documented, common Spring Security pattern —
-Flowable wouldn't be inventing anything novel, just handling a case Spring itself already
-anticipates.
+Nothing about the downstream token-exchange call changes — Keycloak/Entra don't care how Flowable
+obtained the `subject_token`/`assertion` string, only that it's valid, and
+`GetClientRegistrationInfoTokenCmd` is already resolver-agnostic as shown above.
 
-Concretely, the fix would be: make the resolver check the `Authentication` type at resolution
-time — `OAuth2AuthenticationToken` → existing behavior; `JwtAuthenticationToken` (or
-`BearerTokenAuthentication`, for opaque tokens) → return the token value directly. Nothing about
-the downstream token-exchange call changes — Keycloak/Entra don't care how Flowable obtained the
-`subject_token` string, only that it's valid.
-
-The sharpest way to raise this with Flowable: not "make OBO work for Bearer tokens" in the
-abstract, but "`CurrentUserAccessTokenResolver` already supports exactly this pattern — can you
-ship a resource-server-aware implementation alongside the existing OAuth2-client one?" That's a
-concrete, scoped ask tied to an interface they already designed for pluggability, not a request
-to rearchitect anything.
+**Not yet implemented or empirically re-tested with this bean in place.**
 
 ## Corroborating evidence: Flowable's own 2025.x tactical workaround
 
@@ -168,39 +200,17 @@ def oboToken = response?.access_token as String
 flw.setOutput("accessToken", oboToken) //API User Access Token
 ```
 
-This doesn't cover our scenario either — it hits the identical wall, which is useful confirmation
-that the gap isn't specific to the 2026.1.0 implementation we decompiled, but inherent to how
-Spring Security's `OAuth2AuthorizedClientManager` works in general.
-
-The whole script hinges on:
-
-```groovy
-def authorizeRequest = OAuth2AuthorizeRequest
-        .withClientRegistrationId("azure")
-        .principal(SecurityContextHolder.context.authentication)
-        .build()
-def authorizedClient = authorizedClientManager.authorize(authorizeRequest)
-```
-
-`authorizedClientManager.authorize()` can only resolve an `OAuth2AuthorizedClient` for
-(registration `azure`, this principal) if `SecurityContextHolder.context.authentication` is an
-`OAuth2AuthenticationToken` — i.e. the request came in through Flowable Work's *own* OAuth2-client
-browser login for that registration. Structurally identical to `OAuth2CurrentUserAccessTokenResolver`
-in 2026.1.0 — this script does the same lookup by hand, then hand-rolls the `jwt-bearer`/
-`on_behalf_of` exchange itself in the second half, because 2025.x had no built-in grant-type
-support for it at all yet.
-
-For a Bearer-JWT-authenticated request from a separate client (our staff Angular app,
-`JwtAuthenticationToken` — exactly our case), `SecurityContextHolder.context.authentication` is
-the wrong type, there's no cached authorized client for it, and `authorizedClient` comes back
-null. Same failure as the native 2026.1.0 test above, just surfacing as a script-level NPE
-instead of a clean Flowable exception.
+This script hits the identical wall, hand-rolled: `authorizedClientManager.authorize()` can only
+resolve an `OAuth2AuthorizedClient` if `SecurityContextHolder.context.authentication` is an
+`OAuth2AuthenticationToken` — i.e. the request came in through Flowable Work's own OAuth2-client
+browser login. For a Bearer-JWT-authenticated request from a separate client (our staff Angular
+app), that lookup returns null, same failure as the native 2026.1.0 case above, just surfacing as
+a script-level NPE instead of a clean Flowable exception.
 
 Flowable's own comment on the script — *"This only works for calls to external systems that are
 executed within an HTTP request, it will fail otherwise because we do not have the authentication
-of the user"* — is describing this exact constraint, in their own words, independently of
-anything found by decompiling 2026.1.0. That's good corroboration the limitation is real and
-general, not a misunderstanding of one specific release's implementation — and it reinforces that
-the proposed fix above (branch on `Authentication` subtype, read the token directly for the
-Bearer/resource-server case) is a genuinely missing capability rather than something this script
-already solves and we're just misusing.
+of the user"* — describes this exact constraint in their own words, independently of anything
+found by decompiling 2026.1.0. Good confirmation the limitation is real and general, not specific
+to one release's implementation — and that Spring's own `OAuth2AuthorizedClientManager` has never
+supported resource-server-authenticated principals; a custom resolver bean sidesteps it entirely
+rather than working around it.
