@@ -91,12 +91,6 @@ services:
     ports:
       - 8080:8080
     command: ["java","-jar","/app/flowable-work.jar","--spring.profiles.active=dev,auth","--spring.config.additional-location=file:/app/config/"]
-    deploy:
-      restart_policy:
-        condition: on-failure
-        delay: 5s
-        max_attempts: 3
-        window: 120s
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.0

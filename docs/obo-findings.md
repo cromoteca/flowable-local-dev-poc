@@ -2,12 +2,18 @@
 
 ## Verdict
 
-**Not usable out of the box in this project's architecture — but fixable with a small custom
-Spring bean, not yet implemented.** Flowable's shipped resolver only recognizes session-backed
-OAuth2-client logins; this project's staff Angular app authenticates with a Bearer JWT instead,
-which the shipped resolver doesn't handle. Flowable exposes a documented, `@Bean`-overridable
-extension point for exactly this case, so the fix is a ~10-line class, not a redesign or a
-feature request to Flowable.
+**Not usable out of the box in this project's architecture — but fixable, with two separate
+small fixes, neither yet implemented.** Flowable's shipped resolver only recognizes
+session-backed OAuth2-client logins; this project's staff Angular app authenticates with a
+Bearer JWT instead, which the shipped resolver doesn't handle. Flowable exposes a documented,
+`@Bean`-overridable extension point for exactly this case, so fixing token *retrieval* is a
+~10-line class, not a redesign or a feature request to Flowable.
+
+Separately, testing that fix locally needs a second, unrelated fix: this project's local dev IdP
+([oidc-server-mock](https://github.com/Soluto/oidc-server-mock)) has no hook for Entra's OBO
+grant either, so exercising the flow end-to-end means a small fork adding one extension grant
+validator — same shape of gap, different layer. See [Local testing
+gap](#local-testing-gap-no-mock-speaks-entras-obo-grant) below.
 
 ## What OBO actually is in Flowable 2026.1.0
 
@@ -18,8 +24,10 @@ for the `ordersNotify` service task in this project), or one of two On-Behalf-Of
 
 - `token_exchange_obo` — RFC 8693 token exchange (`grant_type=urn:ietf:params:oauth:grant-type:token-exchange`,
   `subject_token=<current user's token>`). What Keycloak supports.
-- `jwt_bearer_obo` — Azure AD's proprietary on-behalf-of flow (`requested_token_use=on_behalf_of`).
-  What Entra ID supports instead.
+- `jwt_bearer_obo` — Entra ID's OBO flow: the older RFC 7523 JWT-bearer grant
+  (`grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer`) plus `requested_token_use=on_behalf_of`.
+  Not RFC 8693 despite the similar purpose — worth being precise about, since it's a different
+  grant type on the wire, not just a Microsoft-branded alias for token exchange.
 
 Either way, the idea is the same: instead of a service task calling a downstream API as a generic
 service account, it calls on behalf of whichever human is currently driving the process — the
@@ -140,6 +148,51 @@ obtained the `subject_token`/`assertion` string, only that it's valid, and
 `GetClientRegistrationInfoTokenCmd` is already resolver-agnostic as shown above.
 
 **Not yet implemented or empirically re-tested with this bean in place.**
+
+## Local testing gap: no mock speaks Entra's OBO grant
+
+The resolver bean above fixes token *retrieval*; it doesn't fix testing. This project's local
+dev IdP is [Soluto's oidc-server-mock](https://github.com/Soluto/oidc-server-mock), a
+JSON-configured wrapper around Duende IdentityServer. Duende doesn't ship jwt-bearer/OBO support,
+and oidc-server-mock's entire config surface is JSON (clients/scopes/resources) — there's no hook
+for "validate an incoming assertion and mint a token for a different audience." That's not a gap
+in the mock specifically; OBO is a non-standard extension grant by definition (RFC 7523 and
+RFC 8693 both exist as extensions to core OAuth2, not part of it), so no generic config-driven
+mock supports it. Keycloak does implement standard token exchange (RFC 8693), but isn't in use
+here for other reasons.
+
+### The fix: fork oidc-server-mock, add one extension grant validator
+
+oidc-server-mock's value isn't "it's Duende IdentityServer" — that NuGet package could be
+referenced directly — it's the JSON-driven client/scope/resource config, HTTPS/cookie handling,
+and Docker/CI packaging already built around it. Rebuilding that scaffolding to add one grant
+type would be wasted effort; forking keeps ~95% of the project and adds exactly what's missing:
+
+1. One class implementing `IExtensionGrantValidator` for `grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer`
+   + `requested_token_use=on_behalf_of` — validated against whatever the real caller actually
+   sends on the wire (Entra's docs and MSAL's implementation are ground truth here, not the RFC
+   title).
+2. Registered with `.AddExtensionGrantValidator<ObOGrantValidator>()`.
+3. "Validating" the incoming assertion in a mock can be as simple as decode-and-trust any token
+   issued by the same instance — this tests that the OBO code path works end-to-end, not that the
+   mock is secure — then mint a new token for the target audience, carrying over or remapping
+   roles as needed.
+
+Before writing it from scratch:
+
+- Check [RockSolidKnowledge/TokenExchange](https://github.com/RockSolidKnowledge/TokenExchange),
+  an MIT-style `IExtensionGrantValidator` for Duende (`services.AddIdentityServer().AddTokenExchange()`).
+  If it's flexible enough to key off `jwt-bearer` + `on_behalf_of` rather than assuming the
+  RFC 8693 URN, reference it directly; if it's hard-coded to the token-exchange URN, use its
+  source as a template instead.
+- Base the fork on [xdev-software/oidc-server-mock](https://github.com/xdev-software/oidc-server-mock)
+  rather than Soluto's original — a maintained fork already ahead on things like multiarch builds
+  and upstream bug fixes.
+- Pin the fork to a specific commit/tag and treat it as a snapshot, not something to keep
+  rebasing. The goal is one stable capability for local dev, not tracking either upstream's
+  ongoing changes.
+
+**Not yet implemented.**
 
 ## Corroborating evidence: Flowable's own 2025.x tactical workaround
 
